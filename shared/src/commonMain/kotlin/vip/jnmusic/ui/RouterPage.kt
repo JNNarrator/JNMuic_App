@@ -25,8 +25,6 @@ class RouterPage : Pager() {
                     val count = result.data.items.size
                     statusText = "JNMusic 就绪"
                     subText = "已加载 $count 首歌曲"
-                    // Auto navigate to home after 800ms
-                    // For now leave manual button; wire nav below
                 } else {
                     statusText = "后端响应异常"
                     subText = result.error?.message ?: "未知错误"
@@ -43,6 +41,21 @@ class RouterPage : Pager() {
             .openPage("home")
     }
 
+    private fun openFavorites() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+            .openPage("favorites")
+    }
+
+    private fun openHistory() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+            .openPage("history")
+    }
+
+    private fun openQueue() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+            .openPage("queue")
+    }
+
     override fun body(): ViewBuilder = {
         val self = this@RouterPage
         View {
@@ -52,7 +65,6 @@ class RouterPage : Pager() {
                 alignItemsCenter()
                 backgroundColor(0xFFFFF6E9L)
             }
-            // Logo circle
             View {
                 attr {
                     width(120f); height(120f)
@@ -69,7 +81,6 @@ class RouterPage : Pager() {
                     }
                 }
             }
-            // App title
             Text {
                 attr {
                     text("JNMusic")
@@ -79,7 +90,6 @@ class RouterPage : Pager() {
                     marginBottom(8f)
                 }
             }
-            // Status
             Text {
                 attr {
                     text(self.statusText)
@@ -98,7 +108,6 @@ class RouterPage : Pager() {
                     marginLeft(24f); marginRight(24f); marginBottom(32f)
                 }
             }
-            // Enter button
             View {
                 attr {
                     width(200f); height(48f)
@@ -117,6 +126,41 @@ class RouterPage : Pager() {
                         fontWeightBold()
                         color(0xFFFFFFFFL)
                     }
+                }
+            }
+            View {
+                attr {
+                    flexDirectionRow()
+                    justifyContentSpaceAround()
+                    alignItemsCenter()
+                    marginTop(36f)
+                }
+                View {
+                    attr {
+                        width(96f); height(38f); borderRadius(19f)
+                        backgroundColor(0xFFFFFFFFL)
+                        justifyContentCenter(); alignItemsCenter()
+                    }
+                    event { click { self.openFavorites() } }
+                    Text { attr { text("♥ 收藏"); fontSize(13f); color(0xFFFF6B6BL) } }
+                }
+                View {
+                    attr {
+                        width(96f); height(38f); borderRadius(19f)
+                        backgroundColor(0xFFFFFFFFL)
+                        justifyContentCenter(); alignItemsCenter()
+                    }
+                    event { click { self.openHistory() } }
+                    Text { attr { text("🕒 历史"); fontSize(13f); color(0xFF333333L) } }
+                }
+                View {
+                    attr {
+                        width(96f); height(38f); borderRadius(19f)
+                        backgroundColor(0xFFFFFFFFL)
+                        justifyContentCenter(); alignItemsCenter()
+                    }
+                    event { click { self.openQueue() } }
+                    Text { attr { text("▶ 队列"); fontSize(13f); color(0xFFA0E7E5L) } }
                 }
             }
         }

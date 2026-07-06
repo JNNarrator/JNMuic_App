@@ -79,18 +79,6 @@ public class KuiklyCoreEntry {
 
     private fun triggerRegisterPages(): Unit {
       if(!hadRegisterPages) {
-      BridgeManager.registerPageRouter("router") {
-          vip.jnmusic.ui.RouterPage()
-          }
-      BridgeManager.registerPageRouter("home") {
-          vip.jnmusic.ui.home.HomePage()
-          }
-      BridgeManager.registerPageRouter("player") {
-          vip.jnmusic.ui.player.PlayerPage()
-          }
-      BridgeManager.registerPageRouter("search") {
-          vip.jnmusic.ui.search.SearchPage()
-          }
       hadRegisterPages=true
       }
     }

@@ -10,7 +10,6 @@ import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 import com.tencent.kuikly.core.pager.Pager
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.views.Image
-import com.tencent.kuikly.core.views.Slider
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
 import vip.jnmusic.data.HistoryRepository
@@ -31,7 +30,7 @@ class PlayerPage : Pager() {
 
     override fun pageDidAppear() {
         super.pageDidAppear()
-        val trackId = pageData.optString("trackId")
+        val trackId = pageData.params.optString("trackId")
         if (trackId.isNotEmpty()) {
             loadTrack(trackId)
         } else {
@@ -176,13 +175,30 @@ class PlayerPage : Pager() {
                         paddingLeft(24f); paddingRight(24f)
                         paddingBottom(40f)
                     }
-                    Slider {
+                    View {
                         attr {
-                            progress01(self.progress)
-                            progressColor(0xFFFFB3C6L)
+                            height(6f)
+                            backgroundColor(0x30FFB3C6L)
+                            borderRadius(3f)
+                            marginTop(12f); marginBottom(12f)
                         }
-                        event {
-                            progressDidChanged { self.progress = it }
+                        View {
+                            attr {
+                                flex(1f)
+                                height(6f)
+                                borderRadius(3f)
+                                backgroundColor(0xFFFFB3C6L)
+                            }
+                            View {
+                                attr {
+                                    width(14f); height(14f)
+                                    borderRadius(7f)
+                                    backgroundColor(0xFFFFB3C6L)
+                                    positionAbsolute()
+                                    top(-4f)
+                                    left((self.progress * 100f).coerceAtMost(100f) - 7f)
+                                }
+                            }
                         }
                     }
                     View {

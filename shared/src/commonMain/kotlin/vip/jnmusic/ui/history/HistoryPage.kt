@@ -1,0 +1,121 @@
+package vip.jnmusic.ui.history
+
+import com.tencent.kuikly.core.annotations.Page
+import com.tencent.kuikly.core.base.ViewBuilder
+import com.tencent.kuikly.core.coroutines.launch
+import com.tencent.kuikly.core.directives.velse
+import com.tencent.kuikly.core.directives.vforLazy
+import com.tencent.kuikly.core.directives.vif
+import com.tencent.kuikly.core.module.RouterModule
+import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
+import com.tencent.kuikly.core.pager.Pager
+import com.tencent.kuikly.core.reactive.handler.observable
+import com.tencent.kuikly.core.reactive.handler.observableList
+import com.tencent.kuikly.core.views.Image
+import com.tencent.kuikly.core.views.List
+import com.tencent.kuikly.core.views.Text
+import com.tencent.kuikly.core.views.View
+import vip.jnmusic.data.HistoryRepository
+import vip.jnmusic.data.TrackDTO
+
+@Page("history")
+class HistoryPage : Pager() {
+    private var isLoading: Boolean by observable(true)
+    private var errorText: String by observable("")
+    private val items by observableList<TrackDTO>()
+
+    override fun pageDidAppear() {
+        super.pageDidAppear()
+        loadHistory()
+    }
+
+    private fun loadHistory() {
+        lifecycleScope.launch {
+            isLoading = true
+            errorText = ""
+            try {
+                val res = HistoryRepository().list(1, 50)
+                if (res.success && res.data != null) {
+                    items.clear()
+                    items.addAll(res.data!!.map { it.track })
+                } else {
+                    errorText = res.error?.message ?: "加载历史失败"
+                }
+            } catch (e: Exception) {
+                errorText = e.message ?: "网络错误"
+            }
+            isLoading = false
+        }
+    }
+
+    private fun openDetail(trackId: String) {
+        val data = JSONObject().apply { put("trackId", trackId) }
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("detail", data)
+    }
+
+    override fun body(): ViewBuilder = {
+        val self = this@HistoryPage
+        View {
+            attr { flex(1f); backgroundColor(0xFFFFF6E9L) }
+            View {
+                attr { paddingTop(50f); paddingLeft(20f); paddingRight(20f); paddingBottom(12f); flexDirectionRow(); justifyContentSpaceBetween(); alignItemsCenter() }
+                Text {
+                    attr {
+                        text("听歌历史")
+                        fontSize(24f); fontWeightBold(); color(0xFF333333L)
+                    }
+                }
+                View {
+                    attr {
+                        width(96f); height(32f); borderRadius(16f)
+                        backgroundColor(0xFFFF6B6BL)
+                        justifyContentCenter(); alignItemsCenter()
+                    }
+                    event { click { HistoryRepository().clear(); self.loadHistory() } }
+                    Text { attr { text("清空"); fontSize(13f); fontWeightBold(); color(0xFFFFFFFFL) } }
+                }
+            }
+            vif({ self.isLoading }) {
+                View {
+                    attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                    Text { attr { text("加载中..."); fontSize(14f); color(0xFF999999L) } }
+                }
+            }
+            velse {
+                vif({ self.errorText.isNotEmpty() }) {
+                    View {
+                        attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                        Text { attr { text("⚠️ ${self.errorText}"); fontSize(14f); color(0xFFFF6B6BL); marginBottom(12f) } }
+                        View {
+                            attr {
+                                width(120f); height(36f); borderRadius(18f)
+                                backgroundColor(0xFFA0E7E5L)
+                                justifyContentCenter(); alignItemsCenter()
+                            }
+                            event { click { self.loadHistory() } }
+                            Text { attr { text("重试"); fontSize(14f); fontWeightBold(); color(0xFFFFFFFFL) } }
+                        }
+                    }
+                }
+                velse {
+                    vif({ self.items.isEmpty() }) {
+                        View {
+                            attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                            Text { attr { text("还没有播放记录"); fontSize(14f); color(0xFF999999L) } }
+                        }
+                    }
+                    velse {
+                        List {
+                            attr { flex(1f) }
+                            vforLazy({ self.items }) { item, _, _ ->
+                                View {
+                                    attr { flexDirectionRow(); paddingLeft(20f); paddingRight(20f); paddingTop(10f); paddingBottom(10f); alignItemsCenter() }
+                                    event { click { self.openDetail(item.trackId) } }
+                                    View {
+                                        attr { width(28f); justifyContentCenter(); alignItemsCenter() }
+                                        Text { attr { text("🕒"); fontSize(16f) } }
+                                    }
+                                    vif({ !item.coverUrl.isNullOrEmpty() }) {
+                                        Image {
+                                            attr {
+                                                width(52f); height(52f); borderRadius(8f); marginLeft(8f

@@ -120,7 +120,7 @@ class SearchPage : Pager() {
                             color(0xFF333333L)
                         }
                         event {
-                            inputChanged { _, text -> self.query = text ?: "" }
+                            textDidChange { _, text -> self.query = text ?: "" }
                             inputReturn { self.doSearch() }
                         }
                     }

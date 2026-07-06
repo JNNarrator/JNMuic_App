@@ -58,6 +58,18 @@ class HomePage : Pager() {
         acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("search")
     }
 
+    private fun openFavorites() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("favorites")
+    }
+
+    private fun openHistory() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("history")
+    }
+
+    private fun openQueue() {
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("queue")
+    }
+
     override fun body(): ViewBuilder = {
         val self = this@HomePage
         View {
@@ -106,6 +118,33 @@ class HomePage : Pager() {
             }
             // Loading
             vif({ self.isLoading }) {
+                View {
+                    attr {
+                        paddingTop(50f); paddingLeft(20f); paddingRight(20f); paddingBottom(8f)
+                        flexDirectionRow(); justifyContentSpaceBetween(); alignItemsCenter()
+                    }
+                    Text {
+                        attr {
+                            text("发现好听的")
+                            fontSize(14f); color(0xFF999999L)
+                        }
+                    }
+                    Text {
+                        attr {
+                            text("JNMusic")
+                            fontSize(26f); fontWeightBold(); color(0xFF333333L)
+                        }
+                    }
+                    View {
+                        attr {
+                            width(40f); height(40f); borderRadius(20f)
+                            backgroundColor(0xFFFFB3C6L)
+                            justifyContentCenter(); alignItemsCenter()
+                        }
+                        event { click { self.openSearch() } }
+                        Text { attr { text("🔍"); fontSize(18f) } }
+                    }
+                }
                 View {
                     attr {
                         flex(1f)

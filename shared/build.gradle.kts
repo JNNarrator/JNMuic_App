@@ -2,6 +2,7 @@ plugins {
     kotlin("multiplatform")
     kotlin("native.cocoapods")
     id("com.google.devtools.ksp")
+    kotlin("plugin.serialization")
 }
 
 val kuiklyVersion = "2.1.1-1.9.22"

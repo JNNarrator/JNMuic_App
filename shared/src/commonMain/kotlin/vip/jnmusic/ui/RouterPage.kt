@@ -33,7 +33,7 @@ class RouterPage : Pager() {
                 }
             } catch (e: Exception) {
                 statusText = "无法连接后端"
-                subText = e.message ?: "网络错误"
+                subText = "${e::class.simpleName}: ${e.message}"
             }
         }
     }

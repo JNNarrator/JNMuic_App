@@ -1,0 +1,33 @@
+PODS:
+  - OpenKuiklyIOSRender (2.1.1):
+    - OpenTDFCommon (~> 1.0.0)
+  - OpenTDFCommon (1.0.0)
+  - SDWebImage (5.21.7):
+    - SDWebImage/Core (= 5.21.7)
+  - SDWebImage/Core (5.21.7)
+  - shared (1.0)
+
+DEPENDENCIES:
+  - OpenKuiklyIOSRender (~> 2.1.1)
+  - SDWebImage
+  - shared (from `../shared`)
+
+SPEC REPOS:
+  trunk:
+    - OpenKuiklyIOSRender
+    - OpenTDFCommon
+    - SDWebImage
+
+EXTERNAL SOURCES:
+  shared:
+    :path: "../shared"
+
+SPEC CHECKSUMS:
+  OpenKuiklyIOSRender: dba760ec89ae357cd4cc80c04c4b16624b67d8f3
+  OpenTDFCommon: f78e0063ea2f9d35807629b21901e173a6b1d93d
+  SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
+  shared: 6d5e8ac612c7333b66260d2db87878585d56d148
+
+PODFILE CHECKSUM: de5bb1520c27fef3bae5a421b9611a82567dd9c0
+
+COCOAPODS: 1.16.2

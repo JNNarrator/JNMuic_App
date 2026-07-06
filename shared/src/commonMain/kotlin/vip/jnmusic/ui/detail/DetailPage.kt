@@ -2,7 +2,6 @@ package vip.jnmusic.ui.detail
 
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.ViewBuilder
-import com.tencent.kuikly.core.coroutines.launch
 import com.tencent.kuikly.core.directives.velse
 import com.tencent.kuikly.core.directives.vif
 import com.tencent.kuikly.core.module.RouterModule
@@ -12,6 +11,7 @@ import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.views.Image
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
+import kotlinx.coroutines.runBlocking
 import vip.jnmusic.data.TrackRepository
 import vip.jnmusic.data.TrackDTO
 import vip.jnmusic.platform.MusicPlayer
@@ -24,6 +24,8 @@ class DetailPage : Pager() {
     private var progress: Float by observable(0f)
     private var durationMs: Long by observable(0L)
 
+    private val player = MusicPlayer()
+
     override fun pageDidAppear() {
         super.pageDidAppear()
         val trackId = pageData.params.optString("trackId")
@@ -35,23 +37,22 @@ class DetailPage : Pager() {
     }
 
     private fun loadTrack(trackId: String) {
-        lifecycleScope.launch {
+        addNextTickTask {
             errorText = ""
             try {
-                val repo = TrackRepository()
-                val detailRes = repo.detail(trackId)
+                val detailRes = runBlocking { TrackRepository().detail(trackId) }
                 if (!detailRes.success || detailRes.data == null) {
                     errorText = detailRes.error?.message ?: "歌曲不存在"
-                    return@launch
+                    return@addNextTickTask
                 }
                 track = detailRes.data
-                val mediaRes = repo.mediaUrl(trackId)
+                val mediaRes = runBlocking { TrackRepository().mediaUrl(trackId) }
                 if (mediaRes.success && mediaRes.data != null) {
                     val media = mediaRes.data!!
                     durationMs = (track?.duration ?: 0) * 1000L
-                    MusicPlayer.release()
-                    MusicPlayer.setSource(media.mediaUrl)
-                    MusicPlayer.play()
+                    player.release()
+                    player.setSource(media.mediaUrl)
+                    player.play()
                     isPlaying = true
                 } else {
                     errorText = mediaRes.error?.message ?: "无法获取播放地址"
@@ -63,13 +64,8 @@ class DetailPage : Pager() {
     }
 
     private fun playPause() {
-        if (isPlaying) {
-            MusicPlayer.pause()
-            isPlaying = false
-        } else {
-            MusicPlayer.play()
-            isPlaying = true
-        }
+        if (isPlaying) { player.pause(); isPlaying = false }
+        else { player.play(); isPlaying = true }
     }
 
     private fun openPlayer() {
@@ -82,21 +78,10 @@ class DetailPage : Pager() {
         View {
             attr { flex(1f); backgroundColor(0xFFFFF6E9L) }
             vif({ self.errorText.isNotEmpty() }) {
-                View {
-                    attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
-                    Text {
-                        attr {
-                            text("⚠️ ${self.errorText}")
-                            fontSize(14f); color(0xFFFF6B6BL); marginBottom(12f)
-                        }
-                    }
-                    View {
-                        attr {
-                            width(120f); height(36f); borderRadius(18f)
-                            backgroundColor(0xFFA0E7E5L)
-                            justifyContentCenter(); alignItemsCenter()
-                        }
-                        event { click { self.loadTrack(pageData.params.optString("trackId")) } }
+                View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                    Text { attr { text("⚠️ ${self.errorText}"); fontSize(14f); color(0xFFFF6B6BL); marginBottom(12f) } }
+                    View { attr { width(120f); height(36f); borderRadius(18f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
+                        event { click { self.loadTrack(self.pageData.params.optString("trackId")) } }
                         Text { attr { text("重试"); fontSize(14f); fontWeightBold(); color(0xFFFFFFFFL) } }
                     }
                 }
@@ -104,66 +89,25 @@ class DetailPage : Pager() {
             velse {
                 vif({ self.track != null }) {
                     val t = self.track!!
-                    View {
-                        attr { flex(1f); justifyContentCenter(); alignItemsCenter(); paddingTop(60f) }
+                    View { attr { flex(1f); justifyContentCenter(); alignItemsCenter(); paddingTop(60f) }
                         vif({ !t.coverUrl.isNullOrEmpty() }) {
-                            Image {
-                                attr {
-                                    width(260f); height(260f); borderRadius(20f); marginBottom(28f)
-                                    src(t.coverUrl ?: "")
-                                }
-                            }
+                            Image { attr { width(260f); height(260f); borderRadius(20f); marginBottom(28f); src(t.coverUrl ?: "") } }
                         }
                         velse {
-                            View {
-                                attr {
-                                    width(260f); height(260f); borderRadius(20f)
-                                    backgroundColor(0xFFA0E7E5L)
-                                    justifyContentCenter(); alignItemsCenter(); marginBottom(28f)
-                                }
+                            View { attr { width(260f); height(260f); borderRadius(20f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter(); marginBottom(28f) }
                                 Text { attr { text("🎵"); fontSize(110f) } }
                             }
                         }
-                        Text {
-                            attr {
-                                text(t.name)
-                                fontSize(24f); fontWeightBold(); color(0xFF333333L)
-                                marginBottom(6f)
-                            }
-                        }
-                        Text {
-                            attr {
-                                text("${t.artist} · ${t.album}")
-                                fontSize(14f); color(0xFF777777L); marginBottom(8f)
-                            }
-                        }
+                        Text { attr { text(t.name); fontSize(24f); fontWeightBold(); color(0xFF333333L); marginBottom(6f) } }
+                        Text { attr { text("${t.artist} · ${t.album}"); fontSize(14f); color(0xFF777777L); marginBottom(8f) } }
                         Text { attr { text("${t.duration} 秒 · ${t.format}"); fontSize(13f); color(0xFF999999L) } }
                     }
-                    View {
-                        attr {
-                            paddingLeft(24f); paddingRight(24f); paddingBottom(48f)
-                            flexDirectionRow(); justifyContentSpaceAround(); alignItemsCenter()
-                        }
-                        View {
-                            attr {
-                                width(120f); height(44f); borderRadius(22f)
-                                backgroundColor(0xFFFFFFFFL)
-                                justifyContentCenter(); alignItemsCenter()
-                            }
+                    View { attr { paddingLeft(24f); paddingRight(24f); paddingBottom(48f); flexDirectionRow(); justifyContentSpaceAround(); alignItemsCenter() }
+                        View { attr { width(120f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
                             event { click { self.playPause() } }
-                            Text {
-                                attr {
-                                    text(if (self.isPlaying) "暂停" else "播放")
-                                    fontSize(16f); fontWeightBold(); color(0xFFFFB3C6L)
-                                }
-                            }
+                            Text { attr { text(if (self.isPlaying) "暂停" else "播放"); fontSize(16f); fontWeightBold(); color(0xFFFFB3C6L) } }
                         }
-                        View {
-                            attr {
-                                width(120f); height(44f); borderRadius(22f)
-                                backgroundColor(0xFFFFB3C6L)
-                                justifyContentCenter(); alignItemsCenter()
-                            }
+                        View { attr { width(120f); height(44f); borderRadius(22f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter() }
                             event { click { self.openPlayer() } }
                             Text { attr { text("全屏播放"); fontSize(16f); fontWeightBold(); color(0xFFFFFFFFL) } }
                         }

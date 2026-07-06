@@ -2,7 +2,6 @@ package vip.jnmusic.ui.history
 
 import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.base.ViewBuilder
-import com.tencent.kuikly.core.coroutines.launch
 import com.tencent.kuikly.core.directives.velse
 import com.tencent.kuikly.core.directives.vforLazy
 import com.tencent.kuikly.core.directives.vif
@@ -15,6 +14,7 @@ import com.tencent.kuikly.core.views.Image
 import com.tencent.kuikly.core.views.List
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
+import kotlinx.coroutines.runBlocking
 import vip.jnmusic.data.HistoryRepository
 import vip.jnmusic.data.TrackDTO
 
@@ -30,14 +30,14 @@ class HistoryPage : Pager() {
     }
 
     private fun loadHistory() {
-        lifecycleScope.launch {
+        addNextTickTask {
             isLoading = true
             errorText = ""
             try {
-                val res = HistoryRepository().list(1, 50)
+                val res = runBlocking { HistoryRepository().list(1, 50) }
                 if (res.success && res.data != null) {
                     items.clear()
-                    items.addAll(res.data!!.map { it.track })
+                    items.addAll(res.data!!.items.mapNotNull { it.track })
                 } else {
                     errorText = res.error?.message ?: "加载历史失败"
                 }
@@ -50,48 +50,39 @@ class HistoryPage : Pager() {
 
     private fun openDetail(trackId: String) {
         val data = JSONObject().apply { put("trackId", trackId) }
-        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("detail", data)
+        acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("player", data)
+    }
+
+    private fun clearHistory() {
+        addNextTickTask {
+            try {
+                runBlocking { HistoryRepository().clear() }
+                items.clear()
+            } catch (_: Exception) { }
+        }
     }
 
     override fun body(): ViewBuilder = {
         val self = this@HistoryPage
         View {
             attr { flex(1f); backgroundColor(0xFFFFF6E9L) }
-            View {
-                attr { paddingTop(50f); paddingLeft(20f); paddingRight(20f); paddingBottom(12f); flexDirectionRow(); justifyContentSpaceBetween(); alignItemsCenter() }
-                Text {
-                    attr {
-                        text("听歌历史")
-                        fontSize(24f); fontWeightBold(); color(0xFF333333L)
-                    }
-                }
-                View {
-                    attr {
-                        width(96f); height(32f); borderRadius(16f)
-                        backgroundColor(0xFFFF6B6BL)
-                        justifyContentCenter(); alignItemsCenter()
-                    }
-                    event { click { HistoryRepository().clear(); self.loadHistory() } }
+            View { attr { paddingTop(50f); paddingLeft(20f); paddingRight(20f); paddingBottom(12f); flexDirectionRow(); justifyContentSpaceBetween(); alignItemsCenter() }
+                Text { attr { text("听歌历史"); fontSize(24f); fontWeightBold(); color(0xFF333333L) } }
+                View { attr { width(96f); height(32f); borderRadius(16f); backgroundColor(0xFFFF6B6BL); justifyContentCenter(); alignItemsCenter() }
+                    event { click { self.clearHistory() } }
                     Text { attr { text("清空"); fontSize(13f); fontWeightBold(); color(0xFFFFFFFFL) } }
                 }
             }
             vif({ self.isLoading }) {
-                View {
-                    attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
                     Text { attr { text("加载中..."); fontSize(14f); color(0xFF999999L) } }
                 }
             }
             velse {
                 vif({ self.errorText.isNotEmpty() }) {
-                    View {
-                        attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                    View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
                         Text { attr { text("⚠️ ${self.errorText}"); fontSize(14f); color(0xFFFF6B6BL); marginBottom(12f) } }
-                        View {
-                            attr {
-                                width(120f); height(36f); borderRadius(18f)
-                                backgroundColor(0xFFA0E7E5L)
-                                justifyContentCenter(); alignItemsCenter()
-                            }
+                        View { attr { width(120f); height(36f); borderRadius(18f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
                             event { click { self.loadHistory() } }
                             Text { attr { text("重试"); fontSize(14f); fontWeightBold(); color(0xFFFFFFFFL) } }
                         }
@@ -99,23 +90,36 @@ class HistoryPage : Pager() {
                 }
                 velse {
                     vif({ self.items.isEmpty() }) {
-                        View {
-                            attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                        View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
                             Text { attr { text("还没有播放记录"); fontSize(14f); color(0xFF999999L) } }
                         }
                     }
                     velse {
-                        List {
-                            attr { flex(1f) }
+                        List { attr { flex(1f) }
                             vforLazy({ self.items }) { item, _, _ ->
-                                View {
-                                    attr { flexDirectionRow(); paddingLeft(20f); paddingRight(20f); paddingTop(10f); paddingBottom(10f); alignItemsCenter() }
+                                View { attr { flexDirectionRow(); paddingLeft(20f); paddingRight(20f); paddingTop(10f); paddingBottom(10f); alignItemsCenter() }
                                     event { click { self.openDetail(item.trackId) } }
-                                    View {
-                                        attr { width(28f); justifyContentCenter(); alignItemsCenter() }
+                                    View { attr { width(28f); justifyContentCenter(); alignItemsCenter() }
                                         Text { attr { text("🕒"); fontSize(16f) } }
                                     }
                                     vif({ !item.coverUrl.isNullOrEmpty() }) {
-                                        Image {
-                                            attr {
-                                                width(52f); height(52f); borderRadius(8f); marginLeft(8f
+                                        Image { attr { width(52f); height(52f); borderRadius(8f); marginLeft(8f); src(item.coverUrl ?: "") } }
+                                    }
+                                    velse {
+                                        View { attr { width(52f); height(52f); borderRadius(8f); marginLeft(8f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
+                                            Text { attr { text("🎵"); fontSize(24f) } }
+                                        }
+                                    }
+                                    View { attr { flex(1f); marginLeft(12f) }
+                                        Text { attr { text(item.name); fontSize(15f); fontWeightBold(); color(0xFF333333L) } }
+                                        Text { attr { text("${item.artist} · ${item.album}"); fontSize(12f); color(0xFF999999L); marginTop(2f) } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

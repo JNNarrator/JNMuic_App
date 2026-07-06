@@ -1,9 +1,9 @@
 #import <Foundation/Foundation.h>
-#import <OpenKuiklyIOSRender/KuiklyRenderModuleProtocol.h>
+#import <OpenKuiklyIOSRender/KuiklyRenderCore.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface JNBridgeModule : KuiklyRenderModule
+@interface HRBridgeModule : NSObject
 
 @end
 

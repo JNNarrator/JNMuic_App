@@ -3,7 +3,7 @@
 @implementation HRBridgeModule
 
 + (void)load {
-    [KuiklyRenderModuleManager registerModule:self];
+    // Kuikly 2.1.1 auto-registers modules via KSP, no manual registration needed
 }
 
 - (NSString *)moduleName {

@@ -2,6 +2,7 @@ package vip.jnmusic.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.delete
@@ -29,6 +30,11 @@ object ApiClient {
 
     val client = HttpClient {
         install(ContentNegotiation) { json(json) }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 3000
+            connectTimeoutMillis = 2000
+            socketTimeoutMillis = 3000
+        }
         defaultRequest {
             contentType(ContentType.Application.Json)
             headers {

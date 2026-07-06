@@ -19,6 +19,9 @@ import kotlinx.coroutines.runBlocking
 import vip.jnmusic.data.SearchHistoryRepository
 import vip.jnmusic.data.TrackRepository
 import vip.jnmusic.data.TrackSummaryDTO
+import vip.jnmusic.player.PlaybackController
+import vip.jnmusic.ui.icons.Icon
+import vip.jnmusic.ui.icons.IconName
 
 @Page("search")
 class SearchPage : Pager() {
@@ -72,8 +75,11 @@ class SearchPage : Pager() {
         }
     }
 
-    private fun openDetail(trackId: String) {
-        val data = JSONObject().apply { put("trackId", trackId) }
+    private fun openPlayer(index: Int) {
+        val list = results.toList()
+        if (index !in list.indices) return
+        PlaybackController.instance.playFromSummaries(list, index)
+        val data = JSONObject().apply { put("trackId", list[index].trackId) }
         acquireModule<RouterModule>(RouterModule.MODULE_NAME).openPage("player", data)
     }
 
@@ -92,10 +98,13 @@ class SearchPage : Pager() {
             attr { flex(1f); backgroundColor(0xFFFFF6E9L) }
             View {
                 attr { flexDirectionRow(); alignItemsCenter(); paddingTop(50f); paddingLeft(16f); paddingRight(16f); paddingBottom(12f) }
-                View { attr { flex(1f); height(40f); backgroundColor(0xFFFFFFFFL); borderRadius(20f); paddingLeft(16f); paddingRight(16f); alignItemsCenter(); flexDirectionRow() }
-                    Input {
-                        attr { placeholder("搜索歌曲、歌手、专辑"); text(self.query); fontSize(14f) }
-                        event { textDidChange { params -> self.query = params.text ?: "" }; inputReturn { self.doSearch() } }
+                View { attr { flex(1f); height(40f); backgroundColor(0xFFFFFFFFL); borderRadius(20f); paddingLeft(14f); paddingRight(16f); alignItemsCenter(); flexDirectionRow() }
+                    Icon(IconName.SEARCH, size = 16f, color = 0xFF999999L, strokeWidth = 2.2f)
+                    View { attr { flex(1f); marginLeft(8f) }
+                        Input {
+                            attr { placeholder("搜索歌曲、歌手、专辑"); text(self.query); fontSize(14f) }
+                            event { textDidChange { params -> self.query = params.text ?: "" }; inputReturn { self.doSearch() } }
+                        }
                     }
                 }
             }
@@ -103,16 +112,17 @@ class SearchPage : Pager() {
                 vif({ self.history.isNotEmpty() }) {
                     View { attr { flexDirectionRow(); justifyContentSpaceBetween(); alignItemsCenter(); paddingLeft(20f); paddingRight(20f); paddingTop(16f); paddingBottom(8f) }
                         Text { attr { text("搜索历史"); fontSize(16f); fontWeightBold(); color(0xFF333333L) } }
-                        View { attr { width(60f); height(28f); borderRadius(14f); backgroundColor(0xFFFF6B6BL); justifyContentCenter(); alignItemsCenter() }
+                        View { attr { flexDirectionRow(); alignItemsCenter(); paddingLeft(10f); paddingRight(12f); height(28f); borderRadius(14f); backgroundColor(0xFFFF6B6BL); justifyContentCenter() }
                             event { click { self.clearHistory() } }
-                            Text { attr { text("清空"); fontSize(12f); fontWeightBold(); color(0xFFFFFFFFL) } }
+                            Icon(IconName.TRASH, size = 12f, color = 0xFFFFFFFFL, strokeWidth = 2.2f)
+                            Text { attr { text("清空"); fontSize(12f); fontWeightBold(); color(0xFFFFFFFFL); marginLeft(4f) } }
                         }
                     }
                     List { attr { flex(1f) }
                         vforLazy({ self.history }) { item, _, _ ->
                             View { attr { flexDirectionRow(); paddingLeft(20f); paddingRight(20f); paddingTop(8f); paddingBottom(8f); alignItemsCenter() }
                                 event { click { self.query = item; self.doSearch() } }
-                                Text { attr { text("🕒"); fontSize(14f) } }
+                                Icon(IconName.CLOCK, size = 14f, color = 0xFFAAAAAAL, strokeWidth = 1.8f)
                                 Text { attr { text(item); fontSize(14f); color(0xFF666666L); marginLeft(10f) } }
                             }
                         }
@@ -120,7 +130,8 @@ class SearchPage : Pager() {
                 }
                 velse {
                     View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
-                        Text { attr { text("搜索歌曲、歌手或专辑"); fontSize(14f); color(0xFF999999L) } }
+                        Icon(IconName.SEARCH, size = 44f, color = 0xFFCCCCCCL, strokeWidth = 2f)
+                        Text { attr { text("搜索歌曲、歌手或专辑"); fontSize(14f); color(0xFF999999L); marginTop(12f) } }
                     }
                 }
             }
@@ -133,38 +144,43 @@ class SearchPage : Pager() {
                 velse {
                     vif({ self.errorText.isNotEmpty() }) {
                         View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
-                            Text { attr { text("⚠️ ${self.errorText}"); fontSize(14f); color(0xFFFF6B6BL); marginBottom(12f) } }
-                            View { attr { width(120f); height(36f); borderRadius(18f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
+                            View { attr { flexDirectionRow(); alignItemsCenter(); marginBottom(12f) }
+                                Icon(IconName.WARNING, size = 18f, color = 0xFFFF6B6BL)
+                                Text { attr { text(self.errorText); fontSize(14f); color(0xFFFF6B6BL); marginLeft(8f) } }
+                            }
+                            View { attr { flexDirectionRow(); alignItemsCenter(); paddingLeft(18f); paddingRight(18f); height(36f); borderRadius(18f); backgroundColor(0xFFA0E7E5L); justifyContentCenter() }
                                 event { click { self.doSearch() } }
-                                Text { attr { text("重试"); fontSize(14f); fontWeightBold(); color(0xFFFFFFFFL) } }
+                                Icon(IconName.RETRY, size = 16f, color = 0xFFFFFFFFL, strokeWidth = 2.2f)
+                                Text { attr { text("重试"); fontSize(14f); fontWeightBold(); color(0xFFFFFFFFL); marginLeft(6f) } }
                             }
                         }
                     }
                     velse {
                         vif({ self.results.isEmpty() }) {
                             View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
-                                Text { attr { text("没有找到相关歌曲"); fontSize(14f); color(0xFF999999L) } }
+                                Icon(IconName.SEARCH, size = 44f, color = 0xFFCCCCCCL, strokeWidth = 2f)
+                                Text { attr { text("没有找到相关歌曲"); fontSize(14f); color(0xFF999999L); marginTop(12f) } }
                             }
                         }
                         velse {
                             List { attr { flex(1f) }
                                 vforLazy({ self.results }) { item, index, _ ->
                                     View { attr { flexDirectionRow(); paddingLeft(20f); paddingRight(20f); paddingTop(8f); paddingBottom(8f); alignItemsCenter() }
-                                        event { click { self.openDetail(item.trackId) } }
+                                        event { click { self.openPlayer(index) } }
                                         vif({ !item.coverUrl.isNullOrEmpty() }) {
-                                            Image { attr { width(52f); height(52f); borderRadius(8f); src(item.coverUrl ?: "") } }
+                                            Image { attr { width(52f); height(52f); borderRadius(12f); src(item.coverUrl ?: "") } }
                                         }
                                         velse {
-                                            View { attr { width(52f); height(52f); borderRadius(8f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
-                                                Text { attr { text("🎵"); fontSize(24f) } }
+                                            View { attr { width(52f); height(52f); borderRadius(12f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
+                                                Icon(IconName.MUSIC, size = 28f, color = 0xFFFFFFFFL, strokeWidth = 2.2f)
                                             }
                                         }
                                         View { attr { flex(1f); marginLeft(12f) }
                                             Text { attr { text(item.name); fontSize(15f); fontWeightBold(); color(0xFF333333L) } }
                                             Text { attr { text("${item.artist} · ${item.album}"); fontSize(12f); color(0xFF999999L); marginTop(2f) } }
                                         }
-                                        View { attr { width(32f); height(32f); borderRadius(16f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter() }
-                                            Text { attr { text("▶"); fontSize(12f); color(0xFFFFFFFFL) } }
+                                        View { attr { width(34f); height(34f); borderRadius(17f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter() }
+                                            Icon(IconName.PLAY, size = 14f, color = 0xFFFFFFFFL)
                                         }
                                     }
                                 }

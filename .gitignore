@@ -1,0 +1,17 @@
+# Gradle / KMP build artifacts
+.gradle/
+shared/build/
+iosApp/build/
+
+# Xcode / CocoaPods
+*.xcworkspace
+Pods/
+*.xcuserstate
+*.xcodeproj/xcuserdata/
+
+# IDE
+.idea/
+.xcodemap/
+
+# Misc
+.DS_Store

@@ -9,6 +9,8 @@ import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
 import kotlinx.coroutines.runBlocking
 import vip.jnmusic.data.TrackRepository
+import vip.jnmusic.ui.icons.Icon
+import vip.jnmusic.ui.icons.IconName
 
 @Page("router")
 class RouterPage : Pager() {
@@ -17,7 +19,6 @@ class RouterPage : Pager() {
 
     override fun pageDidAppear() {
         super.pageDidAppear()
-        // Use addNextTickTask to run on the context queue, then block for the API call
         addNextTickTask {
             try {
                 val result = runBlocking {
@@ -49,29 +50,36 @@ class RouterPage : Pager() {
             attr { flex(1f); justifyContentCenter(); alignItemsCenter(); backgroundColor(0xFFFFF6E9L) }
             View {
                 attr { width(120f); height(120f); borderRadius(60f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter(); marginBottom(24f) }
-                Text { attr { text("🎵"); fontSize(60f) } }
+                Icon(IconName.MUSIC, size = 60f, color = 0xFFFFFFFFL, strokeWidth = 2.2f)
             }
             Text { attr { text("JNMusic"); fontSize(28f); fontWeightBold(); color(0xFF333333L); marginBottom(8f) } }
             Text { attr { text(self.statusText); fontSize(16f); color(0xFF666666L); textAlignCenter(); marginBottom(4f) } }
             Text { attr { text(self.subText); fontSize(13f); color(0xFF999999L); textAlignCenter(); marginLeft(24f); marginRight(24f); marginBottom(32f) } }
             View {
-                attr { width(200f); height(48f); borderRadius(24f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter() }
+                attr { flexDirectionRow(); alignItemsCenter(); justifyContentCenter(); width(220f); height(48f); borderRadius(24f); backgroundColor(0xFFA0E7E5L) }
                 event { click { self.openHome() } }
-                Text { attr { text("进入音乐世界"); fontSize(16f); fontWeightBold(); color(0xFFFFFFFFL) } }
+                Text { attr { text("进入音乐世界"); fontSize(16f); fontWeightBold(); color(0xFFFFFFFFL); marginRight(8f) } }
+                Icon(IconName.ARROW_RIGHT, size = 16f, color = 0xFFFFFFFFL, strokeWidth = 2.4f)
             }
             View {
                 attr { flexDirectionRow(); justifyContentSpaceAround(); alignItemsCenter(); marginTop(36f) }
-                View { attr { width(96f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                View {
+                    attr { flexDirectionRow(); alignItemsCenter(); paddingLeft(14f); paddingRight(14f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter() }
                     event { click { self.openFavorites() } }
-                    Text { attr { text("♥ 收藏"); fontSize(13f); color(0xFFFF6B6BL) } }
+                    Icon(IconName.HEART, size = 15f, color = 0xFFFF6B6BL)
+                    Text { attr { text("收藏"); fontSize(13f); color(0xFFFF6B6BL); marginLeft(6f) } }
                 }
-                View { attr { width(96f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                View {
+                    attr { flexDirectionRow(); alignItemsCenter(); paddingLeft(14f); paddingRight(14f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); marginLeft(10f); marginRight(10f) }
                     event { click { self.openHistory() } }
-                    Text { attr { text("🕒 历史"); fontSize(13f); color(0xFF333333L) } }
+                    Icon(IconName.CLOCK, size = 15f, color = 0xFF333333L)
+                    Text { attr { text("历史"); fontSize(13f); color(0xFF333333L); marginLeft(6f) } }
                 }
-                View { attr { width(96f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                View {
+                    attr { flexDirectionRow(); alignItemsCenter(); paddingLeft(14f); paddingRight(14f); height(38f); borderRadius(19f); backgroundColor(0xFFFFFFFFL); justifyContentCenter() }
                     event { click { self.openQueue() } }
-                    Text { attr { text("▶ 队列"); fontSize(13f); color(0xFFA0E7E5L) } }
+                    Icon(IconName.LIST, size = 15f, color = 0xFFA0E7E5L, strokeWidth = 2.2f)
+                    Text { attr { text("队列"); fontSize(13f); color(0xFFA0E7E5L); marginLeft(6f) } }
                 }
             }
         }

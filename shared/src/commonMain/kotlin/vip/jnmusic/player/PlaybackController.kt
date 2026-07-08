@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import vip.jnmusic.app.AppConfig
 import vip.jnmusic.data.HistoryRepository
 import vip.jnmusic.data.MediaUrlDTO
 import vip.jnmusic.data.QueueItemRequest
@@ -13,6 +14,7 @@ import vip.jnmusic.data.QueueRepository
 import vip.jnmusic.data.TrackDTO
 import vip.jnmusic.data.TrackRepository
 import vip.jnmusic.data.TrackSummaryDTO
+import vip.jnmusic.data.TrackWithUrlDTO
 import vip.jnmusic.platform.MusicPlayer
 import vip.jnmusic.platform.NowPlayingMeta
 import vip.jnmusic.platform.PlayerState
@@ -49,6 +51,7 @@ class PlaybackController private constructor() {
 
     private var remoteBound = false
     private val shuffleHistory = mutableListOf<Int>()
+    private val mediaUrlCache = mutableMapOf<String, String>()
 
     init {
         player.setOnCompletion {
@@ -90,6 +93,35 @@ class PlaybackController private constructor() {
         val tracks = items.map { it.toTrack() }
         playFromTracks(tracks, index)
     }
+
+    fun playFromTracksWithUrl(items: List<TrackWithUrlDTO>, index: Int) {
+        if (items.isEmpty() || index !in items.indices) return
+        // Cache media URLs from the APP endpoint to avoid redundant requests
+        for (item in items) {
+            if (!item.mediaUrl.isNullOrEmpty()) {
+                mediaUrlCache[item.trackId] = item.mediaUrl!!
+            }
+        }
+        val tracks = items.map { it.toTrack() }
+        _queue.value = tracks
+        shuffleHistory.clear()
+        scope.launch {
+            try {
+                QueueRepository().replace(tracks.mapIndexed { i, t ->
+                    QueueItemRequest(t.trackId, i)
+                })
+            } catch (_: Throwable) {}
+        }
+        playIndex(index)
+    }
+
+    private fun TrackWithUrlDTO.toTrack(): TrackDTO = TrackDTO(
+        trackId = trackId,
+        name = name,
+        artist = artist,
+        format = format,
+        fileSize = fileSize
+    )
 
     fun playFromTracks(items: List<TrackDTO>, index: Int) {
         if (items.isEmpty() || index !in items.indices) return
@@ -145,14 +177,20 @@ class PlaybackController private constructor() {
         _errorText.value = ""
         scope.launch {
             try {
-                val mediaRes = TrackRepository().mediaUrl(track.trackId)
-                if (!mediaRes.success || mediaRes.data == null) {
-                    _errorText.value = mediaRes.error?.message ?: "无法获取播放地址"
-                    _isPlaying.value = false
-                    return@launch
+                // Use cached media URL if available (from /tracks/app endpoint)
+                val cachedUrl = mediaUrlCache[track.trackId]
+                val mediaUrl: String = if (cachedUrl != null) {
+                    cachedUrl
+                } else {
+                    val mediaRes = TrackRepository().mediaUrl(track.trackId)
+                    if (!mediaRes.success || mediaRes.data == null) {
+                        _errorText.value = mediaRes.error?.message ?: "无法获取播放地址"
+                        _isPlaying.value = false
+                        return@launch
+                    }
+                    mediaRes.data.mediaUrl
                 }
-                val media: MediaUrlDTO = mediaRes.data
-                player.setSource(media.mediaUrl)
+                player.setSource(AppConfig.rewriteMediaUrl(mediaUrl))
                 player.play()
                 _isPlaying.value = true
                 ensureRemote()
@@ -199,7 +237,7 @@ class PlaybackController private constructor() {
         if (list.isEmpty()) return
         val cur = _currentIndex.value
         val nextIdx = when (_loopMode.value) {
-            LoopMode.SINGLE -> cur.coerceAtLeast(0)
+            LoopMode.SINGLE -> if (cur < 0) 0 else (cur + 1) % list.size
             LoopMode.LIST -> if (cur < 0) 0 else (cur + 1) % list.size
             LoopMode.SHUFFLE -> pickShuffleIndex(cur, list.size)
         }

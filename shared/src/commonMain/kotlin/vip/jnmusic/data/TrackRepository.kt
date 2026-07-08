@@ -8,6 +8,14 @@ class TrackRepository {
         return ApiClient.get("/tracks/search?q=${query}&page=$page&pageSize=$pageSize")
     }
 
+    suspend fun searchForApp(query: String, page: Int = 1, pageSize: Int = 20): ApiResponse<PagedData<TrackWithUrlDTO>> {
+        return ApiClient.get("/tracks/app/search?q=${query}&page=$page&pageSize=$pageSize")
+    }
+
+    suspend fun browseForApp(page: Int = 1, pageSize: Int = 20): ApiResponse<PagedData<TrackWithUrlDTO>> {
+        return ApiClient.get("/tracks/app?page=$page&pageSize=$pageSize")
+    }
+
     suspend fun browse(page: Int = 1, pageSize: Int = 20): ApiResponse<PagedData<TrackSummaryDTO>> {
         return ApiClient.get("/tracks?page=$page&pageSize=$pageSize")
     }

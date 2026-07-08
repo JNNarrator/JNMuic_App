@@ -36,7 +36,7 @@ class DetailPage : Pager() {
             errorText = "缺少歌曲 ID"
         }
         syncTimer.schedule(0, 500) {
-            addNextTickTask { syncFromController() }
+            syncFromController()
         }
     }
 
@@ -121,7 +121,12 @@ class DetailPage : Pager() {
                     View { attr { paddingLeft(24f); paddingRight(24f); paddingBottom(48f); flexDirectionRow(); justifyContentSpaceAround(); alignItemsCenter() }
                         View { attr { flexDirectionRow(); alignItemsCenter(); justifyContentCenter(); width(130f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL) }
                             event { click { self.playPause() } }
-                            Icon(if (self.isPlaying) IconName.PAUSE else IconName.PLAY, size = 16f, color = 0xFFFFB3C6L)
+                            vif({ self.isPlaying }) {
+                                Icon(IconName.PAUSE, size = 16f, color = 0xFFFFB3C6L)
+                            }
+                            velse {
+                                Icon(IconName.PLAY, size = 16f, color = 0xFFFFB3C6L)
+                            }
                             Text { attr { text(if (self.isPlaying) "暂停" else "播放"); fontSize(16f); fontWeightBold(); color(0xFFFFB3C6L); marginLeft(6f) } }
                         }
                         View { attr { flexDirectionRow(); alignItemsCenter(); justifyContentCenter(); width(130f); height(44f); borderRadius(22f); backgroundColor(0xFFFFB3C6L) }

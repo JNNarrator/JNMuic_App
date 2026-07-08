@@ -9,7 +9,6 @@ import com.tencent.kuikly.core.directives.vif
 import com.tencent.kuikly.core.pager.Pager
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.timer.Timer
-import com.tencent.kuikly.core.views.Image
 import com.tencent.kuikly.core.views.Slider
 import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.View
@@ -18,12 +17,14 @@ import vip.jnmusic.player.LoopMode
 import vip.jnmusic.player.PlaybackController
 import vip.jnmusic.ui.icons.Icon
 import vip.jnmusic.ui.icons.IconName
+import vip.jnmusic.ui.components.NavigationBar
 
 @Page("player")
 class PlayerPage : Pager() {
     private val controller = PlaybackController.instance
 
-    private var track: TrackDTO? by observable(controller.currentTrack())
+    private var trackName: String by observable(controller.currentTrack()?.name ?: "")
+    private var trackArtist: String by observable(controller.currentTrack()?.artist ?: "")
     private var isPlaying: Boolean by observable(controller.isPlaying())
     private var progress: Float by observable(0f)
     private var currentSec: Double by observable(0.0)
@@ -31,6 +32,8 @@ class PlayerPage : Pager() {
     private var errorText: String by observable(controller.errorTextFlow.value)
     private var loopMode: LoopMode by observable(controller.loopMode())
     private var isSeeking: Boolean by observable(false)
+    private var pendingSeek: Float = 0f
+    private var hasTrack: Boolean by observable(controller.currentTrack() != null)
 
     private val progressTimer = Timer()
 
@@ -41,9 +44,9 @@ class PlayerPage : Pager() {
         if (requestedId.isNotEmpty() && (current == null || current.trackId != requestedId)) {
             addNextTickTask { controller.playTrackId(requestedId) }
         }
-        addNextTickTask { syncFromController() }
+        syncFromController()
         progressTimer.schedule(0, 500) {
-            addNextTickTask { syncFromController() }
+            syncFromController()
         }
     }
 
@@ -53,7 +56,10 @@ class PlayerPage : Pager() {
     }
 
     private fun syncFromController() {
-        track = controller.currentTrack()
+        val t = controller.currentTrack()
+        hasTrack = t != null
+        trackName = t?.name ?: ""
+        trackArtist = t?.artist ?: ""
         isPlaying = controller.isPlaying()
         loopMode = controller.loopMode()
         errorText = controller.errorTextFlow.value
@@ -66,6 +72,26 @@ class PlayerPage : Pager() {
         }
     }
 
+    private fun doPrev() {
+        controller.prev()
+        addNextTickTask { syncFromController() }
+    }
+
+    private fun doNext() {
+        controller.next()
+        addNextTickTask { syncFromController() }
+    }
+
+    private fun doSeek(fraction: Float) {
+        val f = fraction.coerceIn(0f, 1f)
+        controller.seekFraction(f)
+        progress = f
+        if (durationSec > 0.0) {
+            currentSec = durationSec * f.toDouble()
+        }
+        isSeeking = false
+    }
+
     private fun formatTime(sec: Double): String {
         if (sec.isNaN() || sec <= 0.0) return "00:00"
         val total = sec.toInt()
@@ -74,12 +100,6 @@ class PlayerPage : Pager() {
         val ms = if (m < 10) "0$m" else "$m"
         val ss = if (s < 10) "0$s" else "$s"
         return "$ms:$ss"
-    }
-
-    private fun loopIconName(mode: LoopMode): String = when (mode) {
-        LoopMode.LIST -> IconName.REPEAT
-        LoopMode.SINGLE -> IconName.REPEAT_ONE
-        LoopMode.SHUFFLE -> IconName.SHUFFLE
     }
 
     private fun loopLabel(mode: LoopMode): String = when (mode) {
@@ -92,7 +112,7 @@ class PlayerPage : Pager() {
         val self = this@PlayerPage
         View {
             attr { flex(1f); backgroundColor(0xFFFFF6E9L) }
-            vif({ self.errorText.isNotEmpty() && self.track == null }) {
+            vif({ self.errorText.isNotEmpty() && !self.hasTrack }) {
                 View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
                     View { attr { flexDirectionRow(); alignItemsCenter(); marginBottom(12f) }
                         Icon(IconName.WARNING, size = 18f, color = 0xFFFF6B6BL)
@@ -110,90 +130,95 @@ class PlayerPage : Pager() {
                     }
                 }
             }
+            // Navigation bar
             velse {
-                vif({ self.track != null }) {
-                    val t = self.track!!
-                    View { attr { flex(1f); justifyContentCenter(); alignItemsCenter(); paddingLeft(24f); paddingRight(24f) }
-                        vif({ !t.coverUrl.isNullOrEmpty() }) {
-                            Image { attr { width(280f); height(280f); borderRadius(28f); marginTop(60f); marginBottom(28f); src(t.coverUrl ?: "") } }
+                vif({ self.hasTrack }) {
+                    View { attr { flex(1f); justifyContentCenter(); alignItemsCenter() }
+                        View { attr { width(200f); height(200f); borderRadius(20f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter(); marginBottom(24f) }
+                            Icon(IconName.MUSIC, size = 80f, color = 0xFFFFFFFFL, strokeWidth = 2.0f)
                         }
-                        velse {
-                            View { attr { width(280f); height(280f); borderRadius(28f); backgroundColor(0xFFA0E7E5L); justifyContentCenter(); alignItemsCenter(); marginTop(60f); marginBottom(28f) }
-                                Icon(IconName.MUSIC, size = 120f, color = 0xFFFFFFFFL, strokeWidth = 2.0f)
-                            }
-                        }
-                        Text { attr { text(t.name); fontSize(22f); fontWeightBold(); color(0xFF333333L); textAlignCenter() } }
-                        Text { attr { text("${t.artist} · ${t.album}"); fontSize(13f); color(0xFF777777L); marginTop(6f); textAlignCenter() } }
-                        vif({ self.errorText.isNotEmpty() }) {
-                            View { attr { flexDirectionRow(); alignItemsCenter(); marginTop(12f) }
-                                Icon(IconName.WARNING, size = 14f, color = 0xFFFF6B6BL)
-                                Text { attr { text(self.errorText); fontSize(12f); color(0xFFFF6B6BL); marginLeft(6f) } }
-                            }
-                        }
+                        Text { attr { text(self.trackName); fontSize(20f); fontWeightBold(); color(0xFF333333L); textAlignCenter(); marginLeft(24f); marginRight(24f) } }
+                        Text { attr { text(self.trackArtist); fontSize(14f); color(0xFF999999L); marginTop(6f) } }
                     }
-                }
-                View { attr { paddingLeft(24f); paddingRight(24f); paddingBottom(40f) }
-                    Slider {
-                        attr {
-                            width(320f)
-                            height(28f)
-                            trackThickness(6f)
-                            thumbSize(Size(14f, 14f))
-                            trackColor(Color(0x30FFB3C6))
-                            progressColor(Color(0xFFFFB3C6))
-                            thumbColor(Color(0xFFFFB3C6))
-                            currentProgress(self.progress)
-                        }
-                        event {
-                            beginDragSlider { self.isSeeking = true }
-                            progressDidChanged { value ->
-                                self.progress = value
-                                if (self.durationSec > 0.0) {
-                                    self.currentSec = self.durationSec * value.toDouble()
+                    View { attr { paddingLeft(24f); paddingRight(24f); paddingBottom(40f) }
+                        Slider {
+                            attr {
+                                width(320f)
+                                height(28f)
+                                trackThickness(6f)
+                                thumbSize(Size(14f, 14f))
+                                trackColor(Color(0x30FFB3C6))
+                                progressColor(Color(0xFFFFB3C6))
+                                thumbColor(Color(0xFFFFB3C6))
+                                currentProgress(self.progress)
+                            }
+                            event {
+                                beginDragSlider {
+                                    self.isSeeking = true
+                                }
+                                progressDidChanged { value ->
+                                    self.pendingSeek = value
+                                    if (self.durationSec > 0.0) {
+                                        self.currentSec = self.durationSec * value.toDouble()
+                                    }
+                                }
+                                endDragSlider {
+                                    self.doSeek(self.pendingSeek)
                                 }
                             }
-                            endDragSlider {
-                                self.controller.seekFraction(self.progress)
-                                self.isSeeking = false
+                        }
+                        View { attr { flexDirectionRow(); justifyContentSpaceBetween(); marginTop(6f) }
+                            Text { attr { text(self.formatTime(self.currentSec)); fontSize(11f); color(0xFF999999L) } }
+                            Text { attr { text(self.formatTime(self.durationSec)); fontSize(11f); color(0xFF999999L) } }
+                        }
+                        View { attr { flexDirectionRow(); alignItemsCenter(); justifyContentSpaceAround(); marginTop(20f) }
+                            View {
+                                attr { flexDirectionRow(); alignItemsCenter(); justifyContentCenter(); width(44f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL) }
+                                event { click { self.controller.toggleLoopMode(); self.loopMode = self.controller.loopMode() } }
+                                vif({ self.loopMode == LoopMode.LIST }) {
+                                    Icon(IconName.REPEAT, size = 20f, color = 0xFF666666L, strokeWidth = 2.0f)
+                                }
+                                vif({ self.loopMode == LoopMode.SINGLE }) {
+                                    Icon(IconName.REPEAT_ONE, size = 20f, color = 0xFF666666L, strokeWidth = 2.0f)
+                                }
+                                vif({ self.loopMode == LoopMode.SHUFFLE }) {
+                                    Icon(IconName.SHUFFLE, size = 20f, color = 0xFF666666L, strokeWidth = 2.0f)
+                                }
+                            }
+                            View {
+                                attr { width(48f); height(48f); borderRadius(24f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                                event { click { self.doPrev() } }
+                                Icon(IconName.PREV, size = 22f, color = 0xFF333333L)
+                            }
+                            View {
+                                attr { width(64f); height(64f); borderRadius(32f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter() }
+                                event { click { self.controller.togglePlay(); self.syncFromController() } }
+                                vif({ self.isPlaying }) {
+                                    Icon(IconName.PAUSE, size = 26f, color = 0xFFFFFFFFL)
+                                }
+                                velse {
+                                    Icon(IconName.PLAY, size = 26f, color = 0xFFFFFFFFL)
+                                }
+                            }
+                            View {
+                                attr { width(48f); height(48f); borderRadius(24f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                                event { click { self.doNext() } }
+                                Icon(IconName.NEXT, size = 22f, color = 0xFF333333L)
+                            }
+                            View {
+                                attr { width(44f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
+                                event { click { } }
+                                Icon(IconName.LIST, size = 18f, color = 0xFF666666L, strokeWidth = 2f)
                             }
                         }
-                    }
-                    View { attr { flexDirectionRow(); justifyContentSpaceBetween(); marginTop(6f) }
-                        Text { attr { text(self.formatTime(self.currentSec)); fontSize(11f); color(0xFF999999L) } }
-                        Text { attr { text(self.formatTime(self.durationSec)); fontSize(11f); color(0xFF999999L) } }
-                    }
-                    View { attr { flexDirectionRow(); alignItemsCenter(); justifyContentSpaceAround(); marginTop(20f) }
-                        View {
-                            attr { flexDirectionRow(); alignItemsCenter(); justifyContentCenter(); width(44f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL) }
-                            event { click { self.controller.toggleLoopMode(); self.loopMode = self.controller.loopMode() } }
-                            Icon(self.loopIconName(self.loopMode), size = 20f, color = 0xFF666666L, strokeWidth = 2.0f)
+                        View { attr { alignItemsCenter(); marginTop(10f) }
+                            Text { attr { text(self.loopLabel(self.loopMode)); fontSize(11f); color(0xFFAAAAAAL) } }
                         }
-                        View {
-                            attr { width(48f); height(48f); borderRadius(24f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
-                            event { click { self.controller.prev(); self.syncFromController() } }
-                            Icon(IconName.PREV, size = 22f, color = 0xFF333333L)
-                        }
-                        View {
-                            attr { width(64f); height(64f); borderRadius(32f); backgroundColor(0xFFFFB3C6L); justifyContentCenter(); alignItemsCenter() }
-                            event { click { self.controller.togglePlay(); self.syncFromController() } }
-                            Icon(if (self.isPlaying) IconName.PAUSE else IconName.PLAY, size = 26f, color = 0xFFFFFFFFL)
-                        }
-                        View {
-                            attr { width(48f); height(48f); borderRadius(24f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
-                            event { click { self.controller.next(); self.syncFromController() } }
-                            Icon(IconName.NEXT, size = 22f, color = 0xFF333333L)
-                        }
-                        View {
-                            attr { width(44f); height(44f); borderRadius(22f); backgroundColor(0xFFFFFFFFL); justifyContentCenter(); alignItemsCenter() }
-                            event { click { } }
-                            Icon(IconName.LIST, size = 18f, color = 0xFF666666L, strokeWidth = 2f)
-                        }
-                    }
-                    View { attr { alignItemsCenter(); marginTop(10f) }
-                        Text { attr { text(self.loopLabel(self.loopMode)); fontSize(11f); color(0xFFAAAAAAL) } }
                     }
                 }
             }
+            // Navigation bar
+            NavigationBar.render(self, "home")()
         }
     }
 }

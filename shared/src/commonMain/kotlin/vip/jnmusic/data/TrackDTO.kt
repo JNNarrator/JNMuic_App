@@ -54,3 +54,14 @@ data class QueueItemDTO(
     val position: Int = 0,
     val track: TrackDTO? = null
 )
+
+@Serializable
+data class TrackWithUrlDTO(
+    val trackId: String = "",
+    val name: String = "",
+    val artist: String = "",
+    val format: String = "flac",
+    val fileSize: Long = 0,
+    val mediaUrl: String? = null,
+    val urlExpiresAt: String? = null
+)

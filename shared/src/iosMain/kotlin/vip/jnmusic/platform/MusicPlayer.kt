@@ -144,6 +144,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun setNowPlaying(meta: NowPlayingMeta) {
+        println("[MusicPlayer] setNowPlaying called: title=${meta.title}, artist=${meta.artist}")
         pendingMeta = meta
         val info = mutableMapOf<Any?, Any>()
         info[MPMediaItemPropertyTitle] = meta.title
@@ -156,6 +157,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     private fun refreshNowPlaying() {
+        println("[MusicPlayer] refreshNowPlaying called")
         pendingMeta?.let { setNowPlaying(it) }
     }
 
@@ -171,6 +173,7 @@ actual class MusicPlayer actual constructor() {
         onSeek: (Double) -> Unit
     ) {
         this.onPlay = onPlay
+        println("[MusicPlayer] setRemoteHandlers called")
         this.onPause = onPause
         this.onNext = onNext
         this.onPrev = onPrev
